@@ -28,6 +28,10 @@ Usage examples:
 
   # Combined Run 2 + Run 3 fit -> header reads "(13 + 13.6 TeV)":
   python fit_plots.py --fit-result ... --fit-config ... --lumi 259.3 --energy 13+13.6
+
+  # Luminosity and energy from the data years (replaces --lumi/--energy); both runs ->
+  # header reads "138 fb^{-1} (13 TeV) + 307 fb^{-1} (13.6 TeV)":
+  python fit_plots.py --fit-result ... --fit-config ... --years all     # or run2, run3, 16,17,18,22
 """
 
 import argparse
@@ -52,6 +56,13 @@ def parse_args():
     p.add_argument("--energy", default="13",
                    help="Centre-of-mass energy in TeV (default: 13). Combine runs with '+', "
                         "e.g. --energy 13+13.6 for Run 2 + Run 3 -> '(13 + 13.6 TeV)'")
+    p.add_argument("--years", default=None,
+                   help="data years the fit used (run2, run3, all, or 16,17,18,22,...): sets the luminosity "
+                        "and energy from them, replacing --lumi/--energy; with both runs the header shows "
+                        "each run, e.g. '138 fb^{-1} (13 TeV) + 307 fb^{-1} (13.6 TeV)'")
+    p.add_argument("--data-label", default="Data",
+                   help="legend entry of the observation (default: Data), e.g. 'Data (CR) / Asimov (SR)' "
+                        "for a data-driven asimov fit, whose SR observation is the background prediction")
     p.add_argument("--mode", choices=["compressed", "uncompressed"], default=None,
                    help="Override auto-detected fit mode")
     p.add_argument("--label-scheme", choices=["auto", "legacy", "compressed-final", "noncompressed-final"],
@@ -82,6 +93,21 @@ def parse_args():
         p.error("--energy must not be empty")
     args.energy_label = " + ".join(energies) + " TeV"
     args.energy = float(energies[0])
+    args.run_lumis = None
+    if args.years is not None:
+        from collections import OrderedDict
+        from src.lumi import LUMI_FB, ERA_GROUPS, RUN_ENERGY, LumiError, parse_years
+        try:
+            years = parse_years(args.years)
+        except LumiError as e:
+            p.error(str(e))
+        run_lumis = OrderedDict((run, sum(LUMI_FB[y] for y in years if y in ERA_GROUPS[run]))
+                                for run in RUN_ENERGY)
+        used = [r for r, l in run_lumis.items() if l > 0]
+        args.lumi = round(sum(run_lumis.values()))
+        args.energy_label = " + ".join(RUN_ENERGY[r] for r in used)
+        args.energy = 13.0 if used[0] == "run2" else 13.6
+        args.run_lumis = run_lumis
     return args
 
 
@@ -94,7 +120,8 @@ def main():
         os.makedirs(out_dir, exist_ok=True)
 
     plotter = FitPlotter(luminosity=args.lumi, energy=args.energy,
-                         energy_label=args.energy_label)
+                         energy_label=args.energy_label, run_lumis=args.run_lumis,
+                         data_label=args.data_label)
     plotter.plot_all(
         fit_result_path=args.fit_result,
         fit_config_path=args.fit_config,

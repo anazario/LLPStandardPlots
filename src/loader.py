@@ -133,6 +133,10 @@ class DataLoader:
             print(f"    • Custom cuts: {', '.join(sorted(self.loading_summary['custom_cuts']))}")
         for cut, pt_cut in self.loading_summary.get('custom_isr_pt_cuts', []):
             print(f"    • PtISR N-1 cut > {pt_cut:.0f} (per-region override) for: {cut}")
+        for cut in self.loading_summary['custom_cuts']:
+            owned = self._kinematic_branches_in_cut(cut)
+            if owned:
+                print(f"    • Automatic {', '.join(sorted(owned))} cut replaced by the region's own for: {cut}")
         print("=" * 60)
 
     def load_data_unified(self, file_paths, event_flags, custom_cuts, is_data=False,
@@ -587,6 +591,9 @@ class DataLoader:
                             continue
                         pt_kw = ({'isr_pt_cut': custom_isr_pt_cuts[i]}
                                  if custom_isr_pt_cuts and custom_isr_pt_cuts[i] is not None else {})
+                        owned = self._kinematic_branches_in_cut(custom_cut)
+                        if owned:
+                            pt_kw['skip_kin'] = owned
                         extracted_vars = self._extract_values(
                             chunk, combined_mask, is_data,
                             selected_object_masks=selected_object_masks,
@@ -664,7 +671,16 @@ class DataLoader:
             raw = raw[0]
         return raw * AnalysisConfig.VARIABLES[var_key]['scale']
 
-    def _kinematic_flags(self, data, idx, isr_pt_cut=None):
+    def _kinematic_branches_in_cut(self, cut_string):
+        """Kinematic-baseline branches a custom cut cuts on itself (e.g. 'lead(rjr_Ms) < 2000').
+
+        The cut string then owns that cut: the automatic one on the branch is dropped for
+        this region, so inverted-kinematic CRs (M_S < 2 TeV, R_ISR < 0.4, ...) are not emptied
+        by the baseline. The mode's other kinematic cuts still apply (N-1 as usual)."""
+        tokens = self._extract_cut_tokens(cut_string)
+        return frozenset(b for b, _, _ in kinematic_cuts(self.analysis_mode) if b in tokens)
+
+    def _kinematic_flags(self, data, idx, isr_pt_cut=None, skip_kin=()):
         """
         {branch: passes} for each kinematic baseline cut of the mode (src.config.kinematic_cuts).
 
@@ -672,10 +688,12 @@ class DataLoader:
         M_S is plotted with the R_S cut only and vice versa (PtISR / RISR likewise in
         compressed mode); all other variables get every cut.
         isr_pt_cut overrides self.isr_pt_cut for this region (None = use self.isr_pt_cut).
+        skip_kin: branches whose cut the region's own cut string applies (always pass here).
         """
         if isr_pt_cut is None:
             isr_pt_cut = self.isr_pt_cut
-        return {branch: kinematic_pass(self._event_scalar(data, branch, idx), op, thr)
+        return {branch: (branch in skip_kin or
+                         kinematic_pass(self._event_scalar(data, branch, idx), op, thr))
                 for branch, op, thr in kinematic_cuts(self.analysis_mode, isr_pt_cut)}
 
     @staticmethod
@@ -694,9 +712,10 @@ class DataLoader:
                     'rjrIsr_nSVisObjects' in data and data['rjrIsr_nSVisObjects'][idx] > 0)
 
     def _extract_values(self, data, mask, is_data=False, selected_object_masks=None, luminosity=None,
-                        isr_pt_cut=None):
+                        isr_pt_cut=None, skip_kin=()):
         """Helper method to extract values for both event flags and custom cuts.
-        isr_pt_cut: per-region PtISR N-1 threshold; None = self.isr_pt_cut."""
+        isr_pt_cut: per-region PtISR N-1 threshold; None = self.isr_pt_cut.
+        skip_kin: kinematic branches the region's cut string cuts on itself (no automatic cut)."""
         if luminosity is None:
             luminosity = self.luminosity
         # Initialize storage for all variables
@@ -711,7 +730,7 @@ class DataLoader:
             # per plotted variable below (N-1).
             if not self._passes_mode_baseline(data, idx):
                 continue
-            kin_flags = self._kinematic_flags(data, idx, isr_pt_cut)
+            kin_flags = self._kinematic_flags(data, idx, isr_pt_cut, skip_kin)
 
             # Get base event weight
             base_weight = 1.0 if is_data else data['evtFillWgt'][idx] * luminosity

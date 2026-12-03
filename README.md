@@ -83,6 +83,10 @@ On top of that, the kinematic baseline of the mode (the lowest bin edges of the 
 
 All other variables (MET, SV, photon, ...) get both cuts of the mode. The 2D plane plots are filled without the kinematic cuts. A per-region `isr_pt_cut` in the YAML `flags` replaces the PtISR threshold for that region.
 
+A custom cut (or `cr`) that cuts on one of these kinematic variables itself, e.g. `lead(rjr_Ms) < 2000` or `rjrIsr_PtIsr < 300`, replaces the automatic cut on that variable for that region, so inverted-kinematic CRs are not emptied by the baseline; the mode's other kinematic cut still applies.
+
+A per-region `vars:` list in the YAML `flags` replaces the global `vars` for that region's 1D and `cr_sig` plots (e.g. `HadronicSV_dxySig` in a hadronic-SV region, `LeptonicSV_dxySig` in a leptonic one).
+
 ### Blinding
 
 Data is blinded per region from the selection flags it requires (`== 1`, a bare event flag, or `+`-joined):

@@ -329,11 +329,11 @@ def _plan_data_regions(event_flags, custom_cuts, custom_blind_cuts, custom_isr_p
     return data_event_flags, data_custom_cuts, data_custom_isr_pt_cuts, data_flag_key, flag_cr_keys
 
 def _per_flag_settings(args):
-    """(crs, cr_labels, isr_pt_cuts, region_names), each parallel to args.flags;
+    """(crs, cr_labels, isr_pt_cuts, region_names, vars), each parallel to args.flags;
     None = use the global setting (region name: the default CustomRegionN)."""
     n = len(args.flags)
     out = []
-    for attr in ('flag_crs', 'flag_cr_labels', 'flag_isr_pt_cuts', 'region_names'):
+    for attr in ('flag_crs', 'flag_cr_labels', 'flag_isr_pt_cuts', 'region_names', 'flag_vars'):
         vals = getattr(args, attr, None)
         if vals is None:
             vals = [None] * n
@@ -506,7 +506,7 @@ def main():
 
     # Per-flag data CR / PtISR threshold from the YAML 'flags' entries (parallel to args.flags).
     # Absent keys -> [None, ...] -> every flag uses the global data_flag / isr_pt_cut.
-    flag_crs, flag_cr_labels, flag_isr_pt_cuts, region_names = _per_flag_settings(args)
+    flag_crs, flag_cr_labels, flag_isr_pt_cuts, region_names, flag_vars = _per_flag_settings(args)
     if any(c is not None for c in flag_isr_pt_cuts) and analysis_mode != AnalysisMode.COMPRESSED:
         print("Error: per-flag 'isr_pt_cut' is only supported in compressed mode")
         sys.exit(1)
@@ -720,6 +720,7 @@ def main():
             'cr': flag_crs[flag_idx] if flag_idx >= 0 else None,
             'cr_label': flag_cr_labels[flag_idx] if flag_idx >= 0 else None,
             'cr_isr_pt_cut': None,
+            'vars': flag_vars[flag_idx] if flag_idx >= 0 else None,
         })
 
     # Add custom cuts
@@ -746,6 +747,7 @@ def main():
             'cr': flag_crs[custom_flag_indices[i]] if i < len(custom_flag_indices) else None,
             'cr_label': flag_cr_labels[custom_flag_indices[i]] if i < len(custom_flag_indices) else None,
             'cr_isr_pt_cut': flag_isr_pt_cuts[custom_flag_indices[i]] if i < len(custom_flag_indices) else None,
+            'vars': flag_vars[custom_flag_indices[i]] if i < len(custom_flag_indices) else None,
         })
     
     # Process all flags and cuts uniformly
@@ -1059,7 +1061,7 @@ def main():
                 plots_1d_dir = fs_dir.mkdir("1D_plots")
                 plots_1d_dir.cd()
             
-            for var_key in args.vars:
+            for var_key in item.get('vars') or args.vars:
                 conf = AnalysisConfig.VARIABLES.get(var_key)
                 if not conf:
                     print(f"Warning: Variable {var_key} not defined in config. Skipping.")
@@ -1115,7 +1117,7 @@ def main():
                     cr_sig_dir = fs_dir.mkdir("cr_vs_sr_plots")
                     cr_sig_dir.cd()
 
-                for var_key in args.vars:
+                for var_key in item.get('vars') or args.vars:
                     conf = AnalysisConfig.VARIABLES.get(var_key)
                     if not conf:
                         continue

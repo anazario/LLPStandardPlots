@@ -334,12 +334,14 @@ def load_input_config(yaml_path, base_dir=None, xrootd=True):
     #                  overrides the global data_flag / data_flag_label for this flag.
     #   isr_pt_cut:    per-flag PtISR N-1 threshold (compressed mode, custom cuts only);
     #                  also applied to this flag's cr. Overrides the global isr_pt_cut.
+    #   vars:          per-flag list of 1D / cr_sig variables; overrides the global vars.
     #   name:          region name (custom cuts only) used for the output folder, canvas
     #                  suffixes, yields file and sf_fit channels; default CustomRegionN.
     raw_flags = cfg.get('flags', None)
     if raw_flags is not None:
         flag_strings, blind_cuts, region_types, labels = [], [], [], []
         flag_crs, flag_cr_labels, flag_isr_pt_cuts, region_names = [], [], [], []
+        flag_vars = []
         for entry in raw_flags:
             if isinstance(entry, str):
                 flag = _with_global_cuts(entry, global_cuts)
@@ -351,6 +353,7 @@ def load_input_config(yaml_path, base_dir=None, xrootd=True):
                 flag_cr_labels.append(None)
                 flag_isr_pt_cuts.append(None)
                 region_names.append(None)
+                flag_vars.append(None)
             elif isinstance(entry, dict):
                 flag = _with_global_cuts(entry['cut'], global_cuts)
                 label = entry.get('label', None)
@@ -380,6 +383,12 @@ def load_input_config(yaml_path, base_dir=None, xrootd=True):
                         raise ValueError(f"flags: region name '{name}' may only contain letters, "
                                          f"digits and _ . + - (it is used in folder and file names)")
                 region_names.append(name)
+                fv = entry.get('vars', None)
+                if fv is not None:
+                    fv = [fv] if isinstance(fv, str) else list(fv)
+                    if not fv or not all(isinstance(v, str) for v in fv):
+                        raise ValueError(f"flags: 'vars' must be a non-empty list of variable names (flag '{flag}')")
+                flag_vars.append(fv)
             else:
                 continue
             # main.py indexes labels by custom cut (entries that are not 'pass...' event flags)
@@ -398,6 +407,8 @@ def load_input_config(yaml_path, base_dir=None, xrootd=True):
             overrides['flag_cr_labels'] = flag_cr_labels
         if any(c is not None for c in flag_isr_pt_cuts):
             overrides['flag_isr_pt_cuts'] = flag_isr_pt_cuts
+        if any(v is not None for v in flag_vars):
+            overrides['flag_vars'] = flag_vars
         if any(n is not None for n in region_names):
             _check_region_names(flag_strings, region_names)
             overrides['region_names'] = region_names

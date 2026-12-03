@@ -56,7 +56,7 @@ COMPRESSED_FINAL_TOP_LABELS = {
 
 COMPRESSED_FINAL_RISR_LABELS = {
     "SVonly":    {"00": "lo",  "10": "med", "20": "hi", "30": "hi+"},
-    "DelPho":    {"10": "med", "00": "hi",  "20": "hi", "30": "hi+"},
+    "DelPho":    {"00": "lo",  "10": "med", "20": "hi", "30": "hi+"},  # 00/10/20 = [0.4,0.6)/[0.6,0.75)/>=0.75
     "Eq2Pho":    {"00": "lo",  "10": "med", "20": "hi", "30": "hi+"},
     "MixDel":     {"10": "med", "00": "hi",  "20": "hi", "30": "hi+"},  # ABCD
     "MixDel_STF": {"00": "lo",  "10": "med", "20": "hi", "30": "hi+"},  # shape_transfer
@@ -95,6 +95,8 @@ SIGNAL_STYLES = [
     ("kMagenta", 2, 2),
     ("kGreen",   3, 7),
     ("kOrange",  7, 9),
+    ("kAzure",   1, 5),
+    ("kBlack",   0, 3),
 ]
 
 # Text-size knobs for the dense delayed-photon combined plot.
@@ -306,8 +308,11 @@ class FitPlotter:
         {prefix}_combined_{pre,post}fit.{fmt}
     """
 
-    def __init__(self, luminosity=136, energy=13, energy_label=None):
-        self.style = StyleManager(luminosity=luminosity, energy=energy, energy_label=energy_label)
+    def __init__(self, luminosity=136, energy=13, energy_label=None, run_lumis=None, data_label="Data"):
+        self.style = StyleManager(luminosity=luminosity, energy=energy, energy_label=energy_label,
+                                  run_lumis=run_lumis)
+        # legend entry of the observation, e.g. "Data (CR) / Asimov (SR)" for a data-driven asimov fit
+        self.data_label = data_label
         self.style.set_style()
         self.datamc_plotter = PlotterDataMC(self.style)
         self.luminosity = luminosity
@@ -377,8 +382,8 @@ class FitPlotter:
         else:
             shape_deco = self._build_decorations(cfg.shape_bin_order, bin_scheme)
         plots.append((
-            self._draw_datamc_canvas(pre_shape_stack, shape_deco, f"shp_pre_{_uid()}", "Prefit") if data_mc else self._draw_standard_canvas(*pre_shape,  shape_deco, f"shp_pre_{_uid()}",  "Prefit", signals=sig_shape),
-            self._draw_datamc_canvas(post_shape_stack, shape_deco, f"shp_pst_{_uid()}", "Postfit") if data_mc else self._draw_standard_canvas(*post_shape, shape_deco, f"shp_pst_{_uid()}", "Postfit", signals=sig_shape),
+            self._draw_datamc_canvas(pre_shape_stack, shape_deco, f"shp_pre_{_uid()}", "Prefit") if data_mc else self._draw_standard_canvas(*pre_shape,  shape_deco, f"shp_pre_{_uid()}",  "Prefit", right_panel=True, signals=sig_shape),
+            self._draw_datamc_canvas(post_shape_stack, shape_deco, f"shp_pst_{_uid()}", "Postfit") if data_mc else self._draw_standard_canvas(*post_shape, shape_deco, f"shp_pst_{_uid()}", "Postfit", right_panel=True, signals=sig_shape),
             "shape",
         ))
 
@@ -419,8 +424,8 @@ class FitPlotter:
                     tog_post_stack = self._concat_hist_bundles(a_post_stack, b_post_stack, f"tog_post_{_uid()}")
 
                 plots.append((
-                    self._draw_datamc_canvas(tog_pre_stack, pair_deco, f"tog_pre_{_uid()}", "Prefit") if data_mc else self._draw_standard_canvas(*tog_pre,  pair_deco, f"tog_pre_{_uid()}",  "Prefit", signals=tog_sig),
-                    self._draw_datamc_canvas(tog_post_stack, pair_deco, f"tog_pst_{_uid()}", "Postfit") if data_mc else self._draw_standard_canvas(*tog_post, pair_deco, f"tog_pst_{_uid()}", "Postfit", signals=tog_sig),
+                    self._draw_datamc_canvas(tog_pre_stack, pair_deco, f"tog_pre_{_uid()}", "Prefit") if data_mc else self._draw_standard_canvas(*tog_pre,  pair_deco, f"tog_pre_{_uid()}",  "Prefit", right_panel=True, signals=tog_sig),
+                    self._draw_datamc_canvas(tog_post_stack, pair_deco, f"tog_pst_{_uid()}", "Postfit") if data_mc else self._draw_standard_canvas(*tog_post, pair_deco, f"tog_pst_{_uid()}", "Postfit", right_panel=True, signals=tog_sig),
                     f"pair_{tag}_together",
                 ))
 
@@ -463,8 +468,8 @@ class FitPlotter:
             else:
                 abcd_flat_deco = self._build_decorations(abcd_bin_order, abcd_scheme)
             plots.append((
-                self._draw_datamc_canvas(pre_abcd_stack, abcd_flat_deco, f"abf_pre_{_uid()}", "Prefit") if data_mc else self._draw_standard_canvas(*pre_abcd,  abcd_flat_deco, f"abf_pre_{_uid()}",  "Prefit", signals=sig_abcd),
-                self._draw_datamc_canvas(post_abcd_stack, abcd_flat_deco, f"abf_pst_{_uid()}", "Postfit") if data_mc else self._draw_standard_canvas(*post_abcd, abcd_flat_deco, f"abf_pst_{_uid()}", "Postfit", signals=sig_abcd),
+                self._draw_datamc_canvas(pre_abcd_stack, abcd_flat_deco, f"abf_pre_{_uid()}", "Prefit") if data_mc else self._draw_standard_canvas(*pre_abcd,  abcd_flat_deco, f"abf_pre_{_uid()}",  "Prefit", right_panel=True, signals=sig_abcd),
+                self._draw_datamc_canvas(post_abcd_stack, abcd_flat_deco, f"abf_pst_{_uid()}", "Postfit") if data_mc else self._draw_standard_canvas(*post_abcd, abcd_flat_deco, f"abf_pst_{_uid()}", "Postfit", right_panel=True, signals=sig_abcd),
                 "abcd_flat",
             ))
 
@@ -478,22 +483,29 @@ class FitPlotter:
             else:
                 abcd_grid_deco = self._build_abcd_grid_decorations(abcd_bin_order, sr_ch=sr_ch, mode=cfg.mode)
             plots.append((
-                self._draw_datamc_canvas(pre_abcd_stack, abcd_grid_deco, f"abg_pre_{_uid()}", "Prefit") if data_mc else self._draw_standard_canvas(*pre_abcd,  abcd_grid_deco, f"abg_pre_{_uid()}",  "Prefit", signals=sig_abcd),
-                self._draw_datamc_canvas(post_abcd_stack, abcd_grid_deco, f"abg_pst_{_uid()}", "Postfit") if data_mc else self._draw_standard_canvas(*post_abcd, abcd_grid_deco, f"abg_pst_{_uid()}", "Postfit", signals=sig_abcd),
+                self._draw_datamc_canvas(pre_abcd_stack, abcd_grid_deco, f"abg_pre_{_uid()}", "Prefit") if data_mc else self._draw_standard_canvas(*pre_abcd,  abcd_grid_deco, f"abg_pre_{_uid()}",  "Prefit", right_panel=True, signals=sig_abcd),
+                self._draw_datamc_canvas(post_abcd_stack, abcd_grid_deco, f"abg_pst_{_uid()}", "Postfit") if data_mc else self._draw_standard_canvas(*post_abcd, abcd_grid_deco, f"abg_pst_{_uid()}", "Postfit", right_panel=True, signals=sig_abcd),
                 "abcd_grid",
             ))
 
+            # channels already drawn in the delayed-photon block (BH+ -> SR shape-transfer layout)
+            # are left out of the combined plot's shape_transfer part, so each is drawn once
+            moved = getattr(self, "_delpho_shape_moved", set()) if use_delpho_abcd_layout else set()
+            comb_shape_order = [(ch, bins) for ch, bins in cfg.shape_bin_order if ch not in moved]
+            keep = np.array([ch not in moved for ch, bins in cfg.shape_bin_order for _ in bins], dtype=bool)
             comb_deco  = self._build_combined_decorations(
-                abcd_bin_order, cfg.shape_bin_order, sr_ch=sr_ch,
+                abcd_bin_order, comb_shape_order, sr_ch=sr_ch,
                 shape_bin_scheme=bin_scheme, abcd_bin_scheme=abcd_scheme,
                 label_scheme=label_scheme,
                 delpho_abcd_regions=delpho_abcd_regions if use_delpho_abcd_layout else None,
                 mode=cfg.mode,
             )
-            comb_pre   = tuple(np.concatenate([a, s]) for a, s in zip(pre_abcd,  pre_shape))
-            comb_post  = tuple(np.concatenate([a, s]) for a, s in zip(post_abcd, post_shape))
-            comb_sig   = [(label, np.concatenate([a, s])) for (label, a), (_, s) in zip(sig_abcd, sig_shape)]
+            comb_pre   = tuple(np.concatenate([a, s[keep]]) for a, s in zip(pre_abcd,  pre_shape))
+            comb_post  = tuple(np.concatenate([a, s[keep]]) for a, s in zip(post_abcd, post_shape))
+            comb_sig   = [(label, np.concatenate([a, s[keep]])) for (label, a), (_, s) in zip(sig_abcd, sig_shape)]
             if data_mc:
+                if moved:
+                    raise NotImplementedError("--data-mc with the BH+ shape-transfer delayed-photon layout")
                 comb_pre_stack = self._concat_hist_bundles(pre_abcd_stack, pre_shape_stack, f"cmb_pre_{_uid()}")
                 comb_post_stack = self._concat_hist_bundles(post_abcd_stack, post_shape_stack, f"cmb_post_{_uid()}")
             plots.append((
@@ -600,6 +612,7 @@ class FitPlotter:
         The YAML association lists are intentionally not trusted for ordering;
         they only identify the nested ABCD structure and its SR channel.
         """
+        self._delpho_shape_moved = set()
         if not cfg.abcd_pairs or not cfg.abcd_bin_order:
             return []
 
@@ -611,7 +624,7 @@ class FitPlotter:
                 nested_assoc = assoc
                 break
         if nested_assoc is None:
-            return []
+            return self._ordered_delpho_shape_bh_regions(cfg)
 
         bin_map = dict(cfg.abcd_bin_order)
         associated = {nested_sr}
@@ -655,6 +668,48 @@ class FitPlotter:
         if any(role not in role_to_key for _, role in ordered):
             return []
         return [(label, role_to_key[role], bin_map[role_to_key[role]]) for label, role in ordered]
+
+    def _ordered_delpho_shape_bh_regions(self, cfg):
+        """
+        Delayed-photon layout when the beam-halo background is not part of the ABCD but a
+        shape_transfer pair BH-late CR -> delayed SR (fixed transfer factor), and the ABCD
+        holds only the prompt term (bkgprompt).  BH-early / !BH-early are then not in the fit,
+        so the layout is BH+ | !BH+ TightIso (SR) | MedIso- MedIso+ TightIso.  The BH+ and SR
+        channels are moved out of the shape_transfer part of the combined plot
+        (self._delpho_shape_moved) so they are drawn once, in the delayed-photon block.
+        """
+        sr_ch = prompt = None
+        for ch, assoc in cfg.abcd_pairs.items():
+            if isinstance(assoc, dict) and "bkgprompt" in assoc and "bkgbh" not in assoc:
+                sr_ch, prompt = ch, assoc["bkgprompt"]
+                break
+        if sr_ch is None or self._delpho_region_role(sr_ch) != "sr":
+            return []
+        shape_map = dict(cfg.shape_bin_order)
+        bh_ch = None
+        for anchor, buoys in cfg.shape_pairs.items():
+            targets = list(buoys) if isinstance(buoys, (dict, list, tuple)) else [buoys]
+            if sr_ch in targets and self._delpho_region_role(anchor) == "bh_late" and anchor in shape_map:
+                bh_ch = anchor
+                break
+        if bh_ch is None:
+            return []
+        abcd_map = dict(cfg.abcd_bin_order)
+        roles = {}
+        for ch in (prompt if isinstance(prompt, (list, tuple)) else [prompt]):
+            role = self._delpho_region_role(ch)
+            if role and ch in abcd_map:
+                roles[role] = ch
+        if not {"mediso_early", "mediso_late", "tightiso_early"}.issubset(roles) or sr_ch not in abcd_map:
+            return []
+        self._delpho_shape_moved = {bh_ch, sr_ch}
+        return [
+            ("BH+", bh_ch, shape_map[bh_ch]),
+            ("#splitline{!BH+}{TightIso}", sr_ch, abcd_map[sr_ch]),
+            ("MedIso-", roles["mediso_early"], abcd_map[roles["mediso_early"]]),
+            ("MedIso+", roles["mediso_late"], abcd_map[roles["mediso_late"]]),
+            ("TightIso", roles["tightiso_early"], abcd_map[roles["tightiso_early"]]),
+        ]
 
     # ── Yield extraction ──────────────────────────────────────────────────────
 
@@ -1278,6 +1333,9 @@ class FitPlotter:
         minor_sep_bins   = []
         sr_bins          = []
         cursor           = 0
+        # the SR region sits between the beam-halo group and the iso group (index 3 of the
+        # 7-region nested ABCD, 1 of the BH+ shape-transfer layout)
+        k_sr = next(i for i, (lab, _, _) in enumerate(ordered_regions) if lab.startswith("#splitline{!BH+}"))
 
         for idx, (region_label, ch, bins) in enumerate(ordered_regions):
             start = cursor
@@ -1299,13 +1357,13 @@ class FitPlotter:
             sub_group_labels.append({"text": region_label, "start": start, "end": cursor})
             if idx < len(ordered_regions) - 1:
                 sub_sep_bins.append(cursor)
-            if idx in (2, 3):
+            if idx in (k_sr - 1, k_sr):
                 separator_bins.append(cursor)
 
         group_labels = [
-            {"text": "#gamma_{d}^{BH}", "start": 0, "end": sub_group_labels[2]["end"]},
-            {"text": "", "start": sub_group_labels[3]["start"], "end": sub_group_labels[3]["end"]},
-            {"text": "#gamma_{d}^{iso}", "start": sub_group_labels[4]["start"], "end": cursor},
+            {"text": "#gamma_{d}^{BH}", "start": 0, "end": sub_group_labels[k_sr - 1]["end"]},
+            {"text": "", "start": sub_group_labels[k_sr]["start"], "end": sub_group_labels[k_sr]["end"]},
+            {"text": "#gamma_{d}^{iso}", "start": sub_group_labels[k_sr + 1]["start"], "end": cursor},
         ]
 
         return {
@@ -1331,6 +1389,7 @@ class FitPlotter:
             "x_title_text_size": 0.160,
             "sub_group_label_y":    0.42,
             "sr_bins":             sr_bins,
+            "glossary":            [],
         }
 
     def _build_abcd_grid_decorations(self, abcd_bin_order, sr_ch=None, mode="uncompressed"):
@@ -1892,7 +1951,7 @@ class FitPlotter:
         else:
             leg = ROOT.TLegend(0.77, 0.42 - 0.07 * n_extra, 1., 0.7)
         leg.SetBorderSize(0); leg.SetFillStyle(0); leg.SetTextSize(0.055)
-        leg.AddEntry(g_data,   "Data",         "lp")
+        leg.AddEntry(g_data,   self.data_label, "lp")
         leg.AddEntry(h_bkg,    f"{title} bkg", "F")
         if h_sr:
             leg.AddEntry(h_sr, "Pred. SR",     "F")
@@ -2102,7 +2161,7 @@ class FitPlotter:
             if not is_r:
                 leg = ROOT.TLegend(0.57, 0.47 - 0.09 * len(h_sigs), 0.98, 0.74)
                 leg.SetBorderSize(0); leg.SetFillStyle(0); leg.SetTextSize(0.07)
-                leg.AddEntry(g_data,    "Data",         "lp")
+                leg.AddEntry(g_data,    self.data_label, "lp")
                 leg.AddEntry(h_bkg,     f"{title} bkg", "F")
                 for h, label in h_sigs:
                     leg.AddEntry(h, label, "l")

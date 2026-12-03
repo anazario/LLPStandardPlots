@@ -1,0 +1,99 @@
+# Low-dm (compressed) counterpart of 2d_dataCR_uncompressed_v54.yaml: PtISR vs RISR over the
+# full plane, data in the CR and signal in the SR, no MC. One CR flag (data, unblinded) and one
+# SR flag (signal, blind) per channel of LLPCombine/config_master/LittleGuy_Compressed_FullRegions_AnalysisConfig.yaml;
+# the cuts are those of 1d_risr_ptisr_crdata_vs_sig_compressed_v54.yaml.
+# Output:
+#   2d_dataCR_compressed_v54/<name>_CR/2D_plots/data_2d_<name>_CR_ptISR_vs_RISR.pdf
+#   2d_dataCR_compressed_v54/<name>_SR/2D_plots/sig_2d_<signal>_<name>_SR_ptISR_vs_RISR.pdf
+#   <name> = MixDel | SVonly | MixPrompt | DelPho | Eq2Pho
+#
+# The 2D planes are filled without the kin (PtISR > isr_pt_cut, RISR >= 0.4) N-1 cuts, and no
+# PtISR/RISR cut is written below, so the plots cover the full plane. rjrPTS < 200,
+# rjrIsr_nSVisObjects > 0, MET, triggers, MET filters and the HEM veto come from main.py's
+# compressed baseline.
+#
+# Run on cmslpc:  python main.py --input-config config/2d_dataCR_compressed_v54.yaml --workers 8
+
+base_dir: /eos/uscms/store/group/lpcsusylep/malazaro/KUCMSSkims/skims_v54/
+
+years: all            # header lumi = sum of all years in src/lumi.py
+energy: 13+13.6
+analysis_type: compressed
+plots: [2d]
+format: [pdf,root]
+output: 2d_dataCR_compressed_v54
+
+flags:
+  # -- Ch MixDel: >= 1 SV + late notBH photon (SV CR: low dxySig / SR: high dxySig) --
+  - cut: "(passNSVGe1SelectionLowDxySigCR == 1) & (passNPhoGe1SelectionLateSignal == 1)"
+    region_type: sv
+    label: "CR: SV + #gamma^{late}"
+    name: MixDel_CR
+  - cut: "(passNSVGe1SelectionHighDxySigSR == 1) & (passNPhoGe1SelectionLateSignal == 1)"
+    region_type: sv
+    blind: true
+    label: "SR: SV + #gamma^{late}"
+    name: MixDel_SR
+
+  # -- Ch SVonly: >= 1 SV + 0 photons --
+  - cut: "(passNSVGe1SelectionLowDxySigCR == 1) & (nBaseLinePhotons == 0) & (passNPhoGe1SelectionEarlyBeamHaloCR == 0) & (passNPhoGe1SelectionLateBeamHaloCR == 0) & (passNPhoGe1SelectionEarlyNotBHCR == 0) & (passNPhoGe1SelectionLateNotBHTightIsoSR == 0)"
+    region_type: sv
+    label: "CR: SV + 0#gamma"
+    name: SVonly_CR
+  - cut: "(passNSVGe1SelectionHighDxySigSR == 1) & (nBaseLinePhotons == 0) & (passNPhoGe1SelectionEarlyBeamHaloCR == 0) & (passNPhoGe1SelectionLateBeamHaloCR == 0) & (passNPhoGe1SelectionEarlyNotBHCR == 0) & (passNPhoGe1SelectionLateNotBHTightIsoSR == 0)"
+    region_type: sv
+    blind: true
+    label: "SR: SV + 0#gamma"
+    name: SVonly_SR
+
+  # -- Ch MixPrompt: >= 1 SV + >= 1 prompt (non-BH, non-delayed) photon --
+  - cut: "(passNSVGe1SelectionLowDxySigCR == 1) & (nBaseLinePhotons >= 1) & (nblBHPhotons == 0) & (nblNonpromptPhotons == 0)"
+    region_type: sv
+    label: "CR: SV + #gamma^{prompt}"
+    name: MixPrompt_CR
+  - cut: "(passNSVGe1SelectionHighDxySigSR == 1) & (nBaseLinePhotons >= 1) & (nblBHPhotons == 0) & (nblNonpromptPhotons == 0)"
+    region_type: sv
+    blind: true
+    label: "SR: SV + #gamma^{prompt}"
+    name: MixPrompt_SR
+
+  # -- Ch DelPho: 0 SV + early notBH photon CR / late notBH tight-iso photon SR --
+  - cut: "(passNSVEq0Selection == 1) & (passNPhoGe1SelectionEarlyNotBHCR == 1)"
+    region_type: pho
+    label: "CR: 0 SV + #gamma^{early}_{notBH}"
+    name: DelPho_CR
+  - cut: "(passNSVEq0Selection == 1) & (passNPhoGe1SelectionLateNotBHTightIsoSR == 1)"
+    region_type: pho
+    blind: true
+    label: "SR: 0 SV + #gamma^{late}_{notBH}"
+    name: DelPho_SR
+
+  # -- Ch Eq2Pho: 0 SV + exactly 2 prompt photons, med iso CR / tight iso SR --
+  - cut: "(passNSVEq0Selection == 1) & (nBaseLinePhotons == 2) & (passNPhoEq2SelectionCompPromptMedIsoCR == 1) & (nblBHPhotons == 0) & (nblNonpromptPhotons == 0)"
+    region_type: pho
+    label: "CR: 0 SV + 2#gamma^{med iso}"
+    name: Eq2Pho_CR
+  - cut: "(passNSVEq0Selection == 1) & (nBaseLinePhotons == 2) & (passNPhoEq2SelectionCompPromptTightIsoSR == 1) & (nblBHPhotons == 0) & (nblNonpromptPhotons == 0)"
+    region_type: pho
+    blind: true
+    label: "SR: 0 SV + 2#gamma^{tight iso}"
+    name: Eq2Pho_SR
+
+# v38 low-dm signal MC (same points as the other compressed v54 configs).
+signal:
+  - gogoGZ_mGl-2300_mN2-2250_mN1-2150_ct0p1__SVHPM100_FullMini_v38__rjrskim.root
+  - gogoGZ_mGl-2300_mN2-2200_mN1-2100_ct0p1__SVHPM100_FullMini_v38__rjrskim.root
+  - gogoGZ_mGl-2300_mN2-2200_mN1-2150_ct0p1__SVHPM100_FullMini_v38__rjrskim.root
+
+# Full Run 2 + Run 3, 2016-2026 (444.67 fb^-1)
+data:
+  - name: Run 2+3
+    combine: true
+    files:
+      - MET_Run201[678]*__llpCombineSkim.root
+      - JetMET_Run2022*__llpCombineSkim.root
+      - PixSeedFix_JetMET[01]_Run2023*__llpCombineSkim.root
+      - JetMET[01]_Run2024*__llpCombineSkim.root
+      - JetMET[01]_Run2025*__llpCombineSkim.root
+      - kucmsntuple_JetMET_R25_*__llpCombineSkim.root
+      - JetMET[01]_Run2026*__llpCombineSkim.root

@@ -87,6 +87,18 @@ A custom cut (or `cr`) that cuts on one of these kinematic variables itself, e.g
 
 A per-region `vars:` list in the YAML `flags` replaces the global `vars` for that region's 1D and `cr_sig` plots (e.g. `HadronicSV_dxySig` in a hadronic-SV region, `LeptonicSV_dxySig` in a leptonic one).
 
+Options for the `cr_sig` plots (data CR vs signal, unit-normalized, y axis = fraction per bin):
+
+```yaml
+binning_1d_log:            # extra *_logx canvas per listed variable: log x axis, log-spaced bins (xmin > 0)
+  HadronicSV_dxySig: [32, 10, 50000]
+overflow_last_bin: true    # add the overflow to the last bin (linear and log versions)
+cr_sig_legend_header: "m(#tilde{g}, #tilde{#chi}_{2}^{0}, #tilde{#chi}_{1}^{0}) [GeV]"
+signal:
+  - name: "(2300, 2250, 2150)"   # a named signal group's name is its legend label, as written
+    files: [gogoGZ_mGl-2300_mN2-2250_mN1-2150_ct0p1__SVHPM100_FullMini_v38__rjrskim.root]
+```
+
 ### Blinding
 
 Data is blinded per region from the selection flags it requires (`== 1`, a bare event flag, or `+`-joined):

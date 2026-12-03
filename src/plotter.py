@@ -400,14 +400,48 @@ class Plotter1D(PlotterBase):
         
         return canvas, bg_hist, sig_hists # Return objs to keep in memory
 
+    def _cr_sig_histogram(self, values, weights, bins, x_min, x_max, title, color,
+                          log_x=False, fold_overflow=False):
+        """create_histogram, with log-spaced bins for log_x and the overflow optionally
+        added to the last bin (so a tail past x_max is not lost from the normalization)."""
+        if not log_x:
+            h = self.create_histogram(values, weights, bins, x_min, x_max, title, color=color)
+        else:
+            from array import array
+            edges = array('d', np.logspace(np.log10(x_min), np.log10(x_max), bins + 1))
+            h = ROOT.TH1F(f"h_{title}_{np.random.randint(0, 10000)}", title, bins, edges)
+            h.SetDirectory(0)
+            h.Sumw2()
+            for val, w in zip(values, weights):
+                h.Fill(val, w)
+            h.SetLineColor(color)
+            h.SetLineWidth(2)
+            h.SetFillColor(color)
+            h.SetFillStyle(3003)
+            h.SetStats(0)
+        if fold_overflow:
+            n = h.GetNbinsX()
+            h.SetBinContent(n, h.GetBinContent(n) + h.GetBinContent(n + 1))
+            h.SetBinError(n, (h.GetBinError(n) ** 2 + h.GetBinError(n + 1) ** 2) ** 0.5)
+            h.SetBinContent(n + 1, 0)
+            h.SetBinError(n + 1, 0)
+        return h
+
     def plot_cr_data_vs_sr_signal(self, data_cr_collection, signal_sr_collection, var_name,
                                    var_label, bins, x_min, x_max, cr_label="Data (CR)",
-                                   suffix="", final_state_label=None):
+                                   suffix="", final_state_label=None, log_x=False,
+                                   fold_overflow=False, legend_header=None):
         """Overlay normalized data CR (thick black line) with normalized signal SR histograms.
         Always normalized to unit area for shape comparison.
-        CMS label reads 'Preliminary' since real data is displayed."""
-        canvas_name = f"cr_vs_sr_{var_name}_{suffix}"
+        CMS label reads 'Preliminary' since real data is displayed.
+        log_x: log-spaced bins and a log x axis (canvas name gets a '_logx' suffix).
+        fold_overflow: add the overflow to the last bin.
+        legend_header: optional first legend line (e.g. what the signal labels mean).
+        Lines only (no fill), y axis = fraction of entries per bin."""
+        canvas_name = f"cr_vs_sr_{var_name}_{suffix}" + ("_logx" if log_x else "")
         canvas = self._initialize_canvas(canvas_name, x_min, x_max, var_label)
+        if log_x:
+            canvas.SetLogx()
         legend = CMS.cmsLeg(0.35, 0.675, 0.65, 0.874, textSize=0.035)
 
         mapped_var = self._map_var_name(var_name)
@@ -420,15 +454,19 @@ class Plotter1D(PlotterBase):
             if mapped_var not in data:
                 continue
             weights = data.get(var_weights_key, data.get('weights', []))
-            h = self.create_histogram(data[mapped_var], weights, bins, x_min, x_max,
-                                      file_path, color=self.style.get_color(i))
+            h = self._cr_sig_histogram(data[mapped_var], weights, bins, x_min, x_max,
+                                       file_path, self.style.get_color(i),
+                                       log_x=log_x, fold_overflow=fold_overflow)
             if not self._hist_has_content(h):
                 continue
             if h.Integral() > 0:
                 h.Scale(1.0 / h.Integral())
+            h.SetFillStyle(0)
+            h.SetLineWidth(3)
             max_y = max(max_y, h.GetMaximum())
             sig_hists.append(h)
-            legend.AddEntry(h, parse_signal_name(file_path), "fl")
+            # Leading spaces leave a gap between the line sample and the entry text
+            legend.AddEntry(h, "  " + parse_signal_name(file_path), "l")
 
         # --- Data CR histogram (combine all data files, drawn last / on top) ---
         all_cr_vals, all_cr_weights = [], []
@@ -439,23 +477,27 @@ class Plotter1D(PlotterBase):
 
         h_cr = None
         if all_cr_vals:
-            h_cr = self.create_histogram(np.array(all_cr_vals), np.array(all_cr_weights),
-                                         bins, x_min, x_max, "data_cr", color=ROOT.kBlack)
+            h_cr = self._cr_sig_histogram(np.array(all_cr_vals), np.array(all_cr_weights),
+                                          bins, x_min, x_max, "data_cr", ROOT.kBlack,
+                                          log_x=log_x, fold_overflow=fold_overflow)
             if not self._hist_has_content(h_cr):
                 h_cr = None
             else:
                 if h_cr.Integral() > 0:
                     h_cr.Scale(1.0 / h_cr.Integral())
+                h_cr.SetFillStyle(0)
                 h_cr.SetLineWidth(3)
                 max_y = max(max_y, h_cr.GetMaximum())
-                legend.AddEntry(h_cr, cr_label, "l")
+                legend.AddEntry(h_cr, "  " + cr_label, "l")
 
         # Draw: signals first so data CR lands on top
         all_hists = sig_hists + ([h_cr] if h_cr is not None else [])
         if not all_hists:
             return None
 
-        self.setup_axes(all_hists[0], var_label, normalized=True)
+        if legend_header:
+            legend.SetHeader(legend_header)
+        self.setup_axes(all_hists[0], var_label, y_label="Fraction per bin")
         all_hists[0].GetYaxis().SetRangeUser(0.0001, max_y * 100)
         all_hists[0].Draw("HIST")
         for h in all_hists[1:]:

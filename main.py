@@ -1128,14 +1128,29 @@ def main():
                     label = conf['label']
                     nbins, xmin, xmax = binning_1d(var_key, conf)
 
+                    fold = bool(getattr(args, 'overflow_last_bin', False))
                     canvas = plotter1d.plot_cr_data_vs_sr_signal(
                         cr_data_collection, current_sig_data,
                         short_name, label, nbins, xmin, xmax,
                         cr_label=cr_label, suffix=flag,
-                        final_state_label=fs_label_latex
+                        final_state_label=fs_label_latex, fold_overflow=fold,
+                        legend_header=getattr(args, 'cr_sig_legend_header', None)
                     )
                     if canvas:
                         save_canvas(canvas, output_format, f_out, output_dir, cr_sig_subdir)
+                    # Optional log-x companion (YAML binning_1d_log)
+                    log_binning = (getattr(args, 'binning_1d_log', None) or {}).get(var_key)
+                    if log_binning:
+                        lnb, lxmin, lxmax = log_binning
+                        canvas = plotter1d.plot_cr_data_vs_sr_signal(
+                            cr_data_collection, current_sig_data,
+                            short_name, label, lnb, lxmin, lxmax,
+                            cr_label=cr_label, suffix=flag,
+                            final_state_label=fs_label_latex, log_x=True, fold_overflow=fold,
+                            legend_header=getattr(args, 'cr_sig_legend_header', None)
+                        )
+                        if canvas:
+                            save_canvas(canvas, output_format, f_out, output_dir, cr_sig_subdir)
 
                 if use_root_file:
                     fs_dir.cd()

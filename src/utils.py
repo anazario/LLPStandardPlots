@@ -3,6 +3,9 @@ from pathlib import Path
 
 def parse_signal_name(filename):
     """Parse signal file name to extract physics parameters"""
+    # A combined signal group is keyed by its YAML 'name': use it as the label as written
+    if not str(filename).endswith('.root'):
+        return str(filename)
     stem = Path(filename).stem
     
     # Extract parameters using regex

@@ -312,11 +312,18 @@ def load_input_config(yaml_path, base_dir=None, xrootd=True):
 
     override_keys = (
         'lumi', 'years', 'energy', 'plots', 'vars', 'output', 'tree', 'analysis_type',
-        'isr_pt_cut', 'normalize', 'yields', 'sf_fit', 'data_flag', 'data_flag_label'
+        'isr_pt_cut', 'normalize', 'yields', 'sf_fit', 'data_flag', 'data_flag_label',
+        'overflow_last_bin', 'cr_sig_legend_header'
     )
     overrides = {k: cfg[k] for k in override_keys if k in cfg}
     if cfg.get('binning_1d'):
         overrides['binning_1d'] = _parse_binning_1d(cfg['binning_1d'])
+    if cfg.get('binning_1d_log'):
+        # cr_sig plots: extra log-x version with log-spaced bins (xmin > 0)
+        overrides['binning_1d_log'] = _parse_binning_1d(cfg['binning_1d_log'])
+        bad = [v for v, (_, lo, _) in overrides['binning_1d_log'].items() if lo <= 0]
+        if bad:
+            raise ValueError(f"binning_1d_log needs xmin > 0: {', '.join(bad)}")
     if 'sf_fit' in overrides and overrides['sf_fit'] is None:
         overrides['sf_fit'] = {}  # bare `sf_fit:` -> fit with the defaults
     if overrides.get('sf_fit') is False:

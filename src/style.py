@@ -223,13 +223,34 @@ class StyleManager:
         cms_label.SetTextSize(self.prelim_text_size * cms_text_size_mult)
         cms_label.DrawLatex(prelim_x, prelim_y, prelim_str)
         
-        # Luminosity Label
+        # Luminosity Label (right-aligned). A long label (one term per run) can run into
+        # 'Preliminary' when both sit on the same line: shrink it just enough to keep a gap.
+        lumi_text = self.lumi_text()
+        lumi_size = self.lumi_text_size * cms_text_size_mult
+        if abs(lumi_y - prelim_y) < 0.02:
+            prelim_size = self.prelim_text_size * cms_text_size_mult
+            prelim_end = prelim_x + self._ndc_text_width(prelim_str, 52, prelim_size)
+            available = lumi_x - (prelim_end + 0.5 * prelim_size)
+            lumi_width = self._ndc_text_width(lumi_text, 42, lumi_size)
+            if 0 < available < lumi_width:
+                lumi_size *= available / lumi_width
         lumi_label = ROOT.TLatex()
         lumi_label.SetNDC()
-        lumi_label.SetTextSize(self.lumi_text_size * cms_text_size_mult)
+        lumi_label.SetTextSize(lumi_size)
         lumi_label.SetTextFont(42)
         lumi_label.SetTextAlign(31)  # Right-aligned
-        lumi_label.DrawLatex(lumi_x, lumi_y, self.lumi_text())
+        lumi_label.DrawLatex(lumi_x, lumi_y, lumi_text)
+
+    @staticmethod
+    def _ndc_text_width(text, font, size):
+        """Width of a TLatex string in NDC units of the current pad (0 if there is none)."""
+        pad = ROOT.gPad
+        if not pad or pad.GetX2() == pad.GetX1():
+            return 0.0
+        latex = ROOT.TLatex(0, 0, text)
+        latex.SetTextFont(font)
+        latex.SetTextSize(size)
+        return latex.GetXsize() / (pad.GetX2() - pad.GetX1())
 
     def lumi_text(self):
         """Header luminosity text: one term per run when several runs are used."""

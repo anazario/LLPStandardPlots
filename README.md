@@ -17,6 +17,7 @@ A flexible plotting framework for Long-Lived Particle (LLP) analyses, designed t
 | `fit_plots.py` | Pre/postfit yield plots from Combine `FitDiagnostics` output |
 | `replot_yields.py` | Redraw the Data/MC plots from a yields file with MC scale factors (seconds) |
 | `fit_sfs.py` | Likelihood fit of per-process (× era) MC scale factors to data from a yields file |
+| `grid_plots.py` | `main.py` with each region's analysis bin grid (from an LLPCombine master config) drawn on the 2D plots |
 
 ---
 
@@ -86,6 +87,21 @@ All other variables (MET, SV, photon, ...) get both cuts of the mode. The 2D pla
 A custom cut (or `cr`) that cuts on one of these kinematic variables itself, e.g. `lead(rjr_Ms) < 2000` or `rjrIsr_PtIsr < 300`, replaces the automatic cut on that variable for that region, so inverted-kinematic CRs are not emptied by the baseline; the mode's other kinematic cut still applies.
 
 A per-region `vars:` list in the YAML `flags` replaces the global `vars` for that region's 1D and `cr_sig` plots (e.g. `HadronicSV_dxySig` in a hadronic-SV region, `LeptonicSV_dxySig` in a leptonic one).
+
+**Bin grid on the 2D plots.** `grid_plots.py` takes every `main.py` option and draws the analysis bins of each region on its 2D plane plots: dashed red bin edges, with the plane outside every bin washed out in gray. The bins come from the `bins:` section of an LLPCombine master analysis config: a flag's `grid:` regex picks the bin names of its channel, and each matching bin's cuts on the two plane variables give one rectangle. Flags without `grid:` are plotted as by `main.py`. See `config/2d_dataCR_grid_{compressed,uncompressed}_v54.yaml`:
+
+```yaml
+grid:
+  master_config:          # first one found; relative to the YAML folder, this repo, or the cwd
+    - ../LLPCombine/config_master/BigGuy_NonCompressed_FullRegions_AnalysisConfig.yaml
+  style: {line_color: kRed, line_width: 3, line_style: 2, shade: true, shade_color: kGray, shade_alpha: 0.6}
+flags:
+  - cut: "(passNHadGe1SelectionLowDxySigCR == 1) & (nblNonpromptPhotons == 0)"
+    name: GeHad_CR
+    grid: "^Ch[34](CR|SR)GeHad1\\d\\d$"
+```
+
+`python grid_plots.py --input-config config/2d_dataCR_grid_uncompressed_v54.yaml [--grid-config <master config>]`
 
 Options for the `cr_sig` plots (data CR vs signal, unit-normalized, y axis = fraction per bin):
 

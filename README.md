@@ -18,6 +18,7 @@ A flexible plotting framework for Long-Lived Particle (LLP) analyses, designed t
 | `replot_yields.py` | Redraw the Data/MC plots from a yields file with MC scale factors (seconds) |
 | `fit_sfs.py` | Likelihood fit of per-process (× era) MC scale factors to data from a yields file |
 | `grid_plots.py` | `main.py` with each region's analysis bin grid (from an LLPCombine master config) drawn on the 2D plots |
+| `tf_closure.py` | Shape-transfer closure in the validation regions: CR vs pseudo-SR kinematic shapes in data for every shape-transfer channel pair |
 
 ---
 
@@ -360,6 +361,45 @@ python fit_plots.py \
     --sr-color --format pdf
 ```
 
+## `tf_closure.py` — Shape-Transfer Closure
+
+Supports the shape-transfer (TF) background estimate: for every CR → SR pair in
+`shape_transfer_fit.channel_association` of the LLPCombine **validation** fit configs (pairs with a
+fixed transfer factor, such as beam halo, are skipped), it counts data in the CR and pseudo-SR (VR)
+bins and compares their kinematic shapes. The bin cuts come from the validation analysis configs
+and are ANDed and evaluated verbatim with `RDataFrame`, as LLPCombine's `bfi.py` / `BuildFitInput.cpp`
+do. All legs run in one event loop. The script refuses to count any selection `src/selections.py`
+classifies as blinded.
+
+Per leg (`<output>/<leg>/`):
+
+| Output | Content |
+|--------|---------|
+| `tf_closure_<CR channel>.*` | Normalized CR and VR shapes (unrolled M_S × R_S, or R_ISR) and their VR/CR ratio, with the χ² homogeneity test of the two count histograms (`TH1::Chi2Test "UU"`) |
+| `tf_closure_summary.*` | The VR/CR ratios of every pair side by side, with each pair's p-value |
+| `cross_category.*` | The normalized CR shapes of every pair on one common grid (`cross_category.edges`). A channel's selection here is the part of its bin cuts common to all its bins, i.e. its object selection and kinematic preselection without the bin boundaries |
+| `tf_closure_table.txt` | Counts, shape ratios and the anchor-normalized closure (SR_i/CR_i)/(SR_anchor/CR_anchor) |
+
+Plus `<output>/tf_closure_canvases.root` (every canvas, one directory per leg; open in batch mode
+to re-save) and `<output>/tf_closure_counts.json`. To restyle without rerunning over the data, pass
+the counts back with `--counts`. The stored cut strings are compared against the current configs,
+and the script warns if they differ.
+
+```bash
+# cmslpc
+python tf_closure.py --config config/tf_closure_v55.yaml --workers 8
+# restyle only
+python tf_closure.py --config config/tf_closure_v55.yaml --counts tf_closure_v55/tf_closure_counts.json
+```
+
+| Argument | Description |
+|----------|-------------|
+| `--config` | Input YAML: `data` globs (+ `base_dir`), `years`, `energy`, `format`, `output`, and `legs` (each: `analysis_type`, `analysis_config`, `fit_config`, `channels` labels/order, `cross_category.edges`) |
+| `--counts` | Counts JSON of an earlier run: replot without the event loop |
+| `--output`, `--format` | Override the config |
+| `--workers` | RDataFrame threads |
+| `--local-eos` | Read `/eos/...` through the FUSE mount instead of XRootD |
+
 ---
 
 ## Configuration
@@ -386,6 +426,7 @@ class AnalysisConfig:
 ├── fit_plots.py               # Pre/postfit plot CLI
 ├── replot_yields.py           # Data/MC replot from a yields file with MC SFs
 ├── fit_sfs.py                 # Likelihood fit of MC SFs from a yields file
+├── tf_closure.py              # Shape-transfer closure CLI (validation regions, data)
 ├── src/
 │   ├── config.py              # Central configuration (variables, bins, mode configs)
 │   ├── loader.py              # Data loading logic (Uproot → NumPy), parallel workers
@@ -396,6 +437,7 @@ class AnalysisConfig:
 │   ├── input_config.py        # YAML input config parsing and group assembly
 │   ├── yields.py              # Per-process × era yields file, scale factors
 │   ├── unrolled.py            # Unrolled binning mathematics
+│   ├── tf_closure.py          # Shape-transfer closure: config reading, RDataFrame counts, plots
 │   └── utils.py               # Helper functions (name parsing)
 └── tools/
     └── eps_to_pdf.py          # Helper to convert EPS plots to PDF

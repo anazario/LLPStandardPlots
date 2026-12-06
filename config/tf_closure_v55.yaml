@@ -1,0 +1,72 @@
+# Shape-transfer (TF) closure in the validation regions, data only, Run 2 + Run 3 combined.
+# Dissertation: motivates the low -> high displacement (SV) and medium -> tight isolation (prompt
+# photon) shape transfer, in every shape-transfer channel pair of both legs. Beam-halo pairs use
+# a fixed transfer factor and are skipped automatically.
+#
+# CR -> pseudo-SR pairs, bins and cut strings come from the LLPCombine validation configs, used
+# verbatim (first path found; relative paths: this file's folder, then the LLPStandardPlots folder).
+#   -> tf_closure_v55/<leg>/tf_closure_<CR channel>.pdf, tf_closure_summary.pdf, cross_category.pdf,
+#      tf_closure_table.txt;  tf_closure_v55/tf_closure_canvases.root;  tf_closure_v55/tf_closure_counts.json
+#
+# Run on cmslpc:  python tf_closure.py --config config/tf_closure_v55.yaml --workers 8
+# Restyle only:   python tf_closure.py --config config/tf_closure_v55.yaml --counts tf_closure_v55/tf_closure_counts.json
+
+base_dir: /eos/uscms/store/group/lpcsusylep/malazaro/KUCMSSkims/skims_v55/
+tree: kuSkimTree
+years: all            # header lumi = sum of all years in src/lumi.py
+energy: 13+13.6
+format: [pdf, png]
+output: tf_closure_v55
+
+legs:
+  - name: uncompressed
+    analysis_type: uncompressed
+    analysis_config:
+      - ../LLPCombine/config_master/BigGuy_NonCompressed_Validation_AnalysisConfig.yaml
+      - /uscms_data/d3/anazario/YOURWORKINGAREA/CMSSW_15_1_0_patch5/src/LLPCombine/config_master/BigGuy_NonCompressed_Validation_AnalysisConfig.yaml
+    fit_config:
+      - ../LLPCombine/config_master/BigGuy_NonCompressed_Validation_FitConfig.yaml
+      - /uscms_data/d3/anazario/YOURWORKINGAREA/CMSSW_15_1_0_patch5/src/LLPCombine/config_master/BigGuy_NonCompressed_Validation_FitConfig.yaml
+    # Display labels, keyed by CR channel; the order here is the plotting order.
+    # summary_label: shorter label for the summary plot (default: label).
+    # cr_label / sr_label default to "low S_{xy} (CR)" / "mid S_{xy} (VR)" for SV pairs and
+    # "medium iso (CR)" / "tight iso (VR)" for photon-isolation pairs.
+    channels:
+      Ch3CRGeHad1:                        {label: "#geq 1 SV_{had}"}
+      Ch1CRGeLep1:                        {label: "#geq 1 SV_{lep}"}
+      Ch13CRgeq1SVLowDxygeq1PhoNotBHLate: {label: "#geq 1 SV_{had} + #gamma_{delayed}", summary_label: "SV_{had}+#gamma_{del}"}
+      Ch9CReq1PhoMedIsoPrompt:            {label: "1 #gamma_{prompt}"}
+      Ch11CReq2PhoMedIsoPrompt:           {label: "2 #gamma_{prompt}"}
+    # Common grid of the cross-category plot, lower edges in branch units (last bin open).
+    # Union of the SV channels' edges (M_S 2.6 TeV; R_S 0.3 lep, 0.35 had).
+    cross_category:
+      edges:
+        rjr_Ms: [2000, 2600, 3000]
+        rjr_Rs: [0.15, 0.3, 0.35]
+
+  - name: compressed
+    analysis_type: compressed
+    analysis_config:
+      - ../LLPCombine/config_master/LittleGuy_Compressed_Validation_AnalysisConfig.yaml
+      - /uscms_data/d3/anazario/YOURWORKINGAREA/CMSSW_15_1_0_patch5/src/LLPCombine/config_master/LittleGuy_Compressed_Validation_AnalysisConfig.yaml
+    fit_config:
+      - ../LLPCombine/config_master/LittleGuy_Compressed_Validation_FitConfig.yaml
+      - /uscms_data/d3/anazario/YOURWORKINGAREA/CMSSW_15_1_0_patch5/src/LLPCombine/config_master/LittleGuy_Compressed_Validation_FitConfig.yaml
+    channels:
+      SVonly_AnchorCR:    {label: "#geq 1 SV + 0 #gamma"}
+      MixPrompt_AnchorCR: {label: "#geq 1 SV + #gamma_{prompt}"}
+      MixDel_AnchorCR:    {label: "#geq 1 SV + #gamma_{delayed}"}
+      Eq2Pho_MedIsoCR:    {label: "2 #gamma_{prompt}"}
+    cross_category:
+      edges:
+        rjrIsr_RIsr: [0.4, 0.6, 0.75, 0.9]
+
+# Full Run 2 + Run 3, 2016-2026
+data:
+  - MET_Run201[678]*__rjrskim.root
+  - JetMET_Run2022*__rjrskim.root
+  - PixSeedFix_JetMET[01]_Run2023*__rjrskim.root
+  - JetMET[01]_Run2024*__rjrskim.root
+  - JetMET[01]_Run2025*__rjrskim.root
+  - kucmsntuple_JetMET_R25_*__rjrskim.root
+  - JetMET[01]_Run2026*__rjrskim.root

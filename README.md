@@ -377,7 +377,7 @@ Per leg (`<output>/<leg>/`):
 |--------|---------|
 | `tf_closure_<CR channel>.*` | Normalized CR and VR shapes (unrolled M_S × R_S, or R_ISR) and their VR/CR ratio, with the χ² homogeneity test of the two count histograms (`TH1::Chi2Test "UU"`) |
 | `tf_closure_summary.*` | The VR/CR ratios of every pair side by side, with each pair's p-value |
-| `cross_category.*` | The normalized CR shapes of every pair on one common grid (`cross_category.edges`). A channel's selection here is the part of its bin cuts common to all its bins, i.e. its object selection and kinematic preselection without the bin boundaries |
+| `cross_category.*` | The normalized CR shapes of every pair on one common grid (`cross_category.edges`), and below them each channel's VR/CR ratio on the same grid, with its p-value in the legend (counts files without the VR cells give the CR panel only). A channel's selection here is the part of its bin cuts common to all its bins, i.e. its object selection and kinematic preselection without the bin boundaries |
 | `tf_closure_table.txt` | Counts, shape ratios and the anchor-normalized closure (SR_i/CR_i)/(SR_anchor/CR_anchor) |
 
 Plus `<output>/tf_closure_canvases.root` (every canvas, one directory per leg; open in batch mode
